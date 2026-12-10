@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c1218">
+  <title>Weatherview — UK rainfall radar</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%230c1218' stroke='%235ad7f2' stroke-width='2'/%3E%3Cpath d='M16 16 L16 4 A12 12 0 0 1 26 20 Z' fill='%235ad7f2' opacity='.85'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Outfit:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="map" role="application" aria-label="United Kingdom rainfall radar"></div>
+
+  <header class="topbar">
+    <div class="brand panel">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <p class="kicker">United Kingdom</p>
+        <h1>Rainfall radar</h1>
+      </div>
+    </div>
+
+    <form class="search panel" role="search" autocomplete="off">
+      <label class="sr-only" for="q">Search UK towns and cities</label>
+      <input id="q" type="search" placeholder="Search a town or city" enterkeyhint="search" spellcheck="false">
+      <ul id="results" class="results" role="listbox" hidden></ul>
+    </form>
+
+    <div class="actions">
+      <button id="locate" class="panel-btn" type="button">My location</button>
+      <button id="fit-uk" class="panel-btn" type="button">Whole UK</button>
+    </div>
+  </header>
+
+  <aside id="place" class="place panel" hidden>
+    <div class="place-head">
+      <div>
+        <h2 id="place-name"></h2>
+        <p id="place-region"></p>
+      </div>
+      <button id="place-close" type="button" aria-label="Clear this place">Close</button>
+    </div>
+    <div id="place-body"></div>
+  </aside>
+
+  <div id="status" class="status panel" role="status" hidden></div>
+
+  <footer class="dock">
+    <div class="dock-main">
+      <button id="play" class="play" type="button" aria-pressed="false" disabled>
+        <span id="play-label">Play</span>
+      </button>
+      <div id="frames" class="frames" role="listbox" aria-label="Radar frames, oldest to newest"></div>
+      <div class="readout">
+        <p id="frame-clock">Loading radar…</p>
+        <p id="frame-age"></p>
+      </div>
+      <label class="opacity">
+        <span>Opacity <span id="opacity-value">78%</span></span>
+        <input id="opacity" type="range" min="30" max="100" value="78" aria-valuemin="30" aria-valuemax="100" aria-valuenow="78">
+      </label>
+      <button id="refresh" class="panel-btn" type="button">Refresh</button>
+    </div>
+    <div class="dock-meta">
+      <div class="legend" aria-label="Radar colour scale, light to extreme">
+        <span>Light</span>
+        <span class="legend-bar"></span>
+        <span>Extreme</span>
+      </div>
+      <p id="frame-span"></p>
+      <p class="credits">
+        Radar composite © <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer</a>
+        · Weather © <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
+        · Map © <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a>, HERE, Garmin,
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>
+        · Paler blue is snow · Space plays, arrows step
+      </p>
+    </div>
+  </footer>
+
+  <noscript>
+    <p class="status panel is-error">JavaScript is required to load the latest radar frames.</p>
+  </noscript>
+
+  <script src="vendor/leaflet.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
