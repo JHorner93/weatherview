@@ -2,6 +2,7 @@
   "use strict";
 
   const RADAR_URL = "https://api.rainviewer.com/public/weather-maps.json";
+  const FIELD_TILES = "https://weathermaps.weatherapi.com";
   const GEO_URL = "https://geocoding-api.open-meteo.com/v1/search";
   const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
   const RADAR_NATIVE_ZOOM = 7;
@@ -96,6 +97,10 @@
     opacityValue: document.getElementById("opacity-value"),
     refresh: document.getElementById("refresh"),
     status: document.getElementById("status"),
+    legends: document.getElementById("legends"),
+    layerRain: document.getElementById("layer-rain"),
+    layerWind: document.getElementById("layer-wind"),
+    layerPressure: document.getElementById("layer-pressure"),
   };
 
   const state = {
@@ -115,6 +120,10 @@
     searchPlaces: [],
     searchActive: -1,
     statusTimer: 0,
+    layers: { rain: true, wind: false, pressure: false },
+    fieldStamp: "",
+    fieldStampAt: 0,
+    fieldToken: 0,
   };
 
   window.addEventListener("error", (event) => {
@@ -140,6 +149,14 @@
   const labels = map.getPane("labels");
   labels.style.zIndex = "650";
   labels.style.pointerEvents = "none";
+  map.createPane("fields");
+  const fields = map.getPane("fields");
+  fields.style.zIndex = "250";
+  fields.style.pointerEvents = "none";
+  map.createPane("radar");
+  const radarPane = map.getPane("radar");
+  radarPane.style.zIndex = "350";
+  radarPane.style.pointerEvents = "none";
   map.getPane("markerPane").style.zIndex = "700";
 
   L.control.zoom({ position: "topright" }).addTo(map);
@@ -154,6 +171,8 @@
   ).addTo(map);
 
   const radar = new RadarOverlay(map);
+  const wind = new FieldOverlay(map, "wind");
+  const pressure = new FieldOverlay(map, "pressure");
 
   const labelLayer = L.tileLayer(
     "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
@@ -186,6 +205,7 @@
   RadarOverlay.prototype.options = function (opacity) {
     return {
       opacity,
+      pane: "radar",
       tileSize: 256,
       maxNativeZoom: RADAR_NATIVE_ZOOM,
       maxZoom: 9,
@@ -227,6 +247,62 @@
     incoming.once("load", reveal);
     incoming.addTo(this.map);
     setTimeout(reveal, 1000);
+  };
+
+  RadarOverlay.prototype.hide = function () {
+    this.token += 1;
+    if (this.layer) {
+      this.layer.remove();
+      this.layer = null;
+    }
+    this.url = "";
+  };
+
+  function FieldOverlay(target, kind) {
+    this.map = target;
+    this.kind = kind;
+    this.stamp = "";
+    this.layer = null;
+  }
+
+  FieldOverlay.prototype.tileUrl = function (stamp) {
+    return `${FIELD_TILES}/${this.kind}/tiles/${stamp}/{z}/{x}/{y}.png`;
+  };
+
+  FieldOverlay.prototype.options = function (opacity) {
+    return {
+      opacity,
+      pane: "fields",
+      maxNativeZoom: 6,
+      maxZoom: 9,
+      className: "field-tiles",
+      errorTileUrl: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+    };
+  };
+
+  FieldOverlay.prototype.show = function (stamp, opacity) {
+    const url = this.tileUrl(stamp);
+    if (!this.layer) {
+      this.layer = L.tileLayer(url, this.options(opacity)).addTo(this.map);
+      this.stamp = stamp;
+      return;
+    }
+    this.layer.setOpacity(opacity);
+    if (this.stamp !== stamp) {
+      this.stamp = stamp;
+      this.layer.setUrl(url);
+    }
+  };
+
+  FieldOverlay.prototype.hide = function () {
+    if (!this.layer) return;
+    this.map.removeLayer(this.layer);
+    this.layer = null;
+    this.stamp = "";
+  };
+
+  FieldOverlay.prototype.setOpacity = function (opacity) {
+    if (this.layer) this.layer.setOpacity(opacity);
   };
 
   function zoneLabel(date) {
@@ -404,7 +480,7 @@
     if (!state.frames.length) return;
     state.index = Math.max(0, Math.min(state.frames.length - 1, index));
     const frame = state.frames[state.index];
-    radar.show(frameUrl(frame));
+    if (state.layers.rain) radar.show(frameUrl(frame));
     paintSelection();
     paintClock();
     describeSpan();
@@ -443,6 +519,136 @@
     } else {
       startPlayback();
     }
+  }
+
+  function fieldOpacity() {
+    const value = Number(els.opacity.value) / 100;
+    return Math.min(0.62, Math.max(0.22, value * 0.72));
+  }
+
+  function modelStamp(date) {
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(date.getUTCDate()).padStart(2, "0");
+    const hour = String(date.getUTCHours()).padStart(2, "0");
+    return `${year}${month}${day}${hour}`;
+  }
+
+  function formatStamp(stamp) {
+    return stamp && stamp.length >= 10 ? `${stamp.slice(8, 10)}:00 UTC` : "";
+  }
+
+  function probeTile(stamp) {
+    return new Promise((resolve) => {
+      const image = new Image();
+      const timer = setTimeout(() => resolve(false), 8000);
+      image.onload = () => {
+        clearTimeout(timer);
+        resolve(true);
+      };
+      image.onerror = () => {
+        clearTimeout(timer);
+        resolve(false);
+      };
+      image.src = `${FIELD_TILES}/wind/tiles/${stamp}/5/15/10.png`;
+    });
+  }
+
+  async function currentFieldStamp() {
+    const now = new Date();
+    const hour = modelStamp(now);
+    if (state.fieldStamp && state.fieldStampAt && Date.now() - state.fieldStampAt < 5 * 60 * 1000 && state.fieldStamp.slice(0, 10) === hour.slice(0, 10)) {
+      return state.fieldStamp;
+    }
+    for (let back = 0; back < 4; back += 1) {
+      const stamp = modelStamp(new Date(now.getTime() - back * 3600 * 1000));
+      if (await probeTile(stamp)) {
+        state.fieldStamp = stamp;
+        state.fieldStampAt = Date.now();
+        return stamp;
+      }
+    }
+    state.fieldStamp = hour;
+    state.fieldStampAt = Date.now();
+    return hour;
+  }
+
+  function paintLayerButtons() {
+    [
+      ["rain", els.layerRain],
+      ["wind", els.layerWind],
+      ["pressure", els.layerPressure],
+    ].forEach(([name, button]) => {
+      const on = state.layers[name];
+      button.classList.toggle("is-on", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  function legendItem(label, start, end, barClass, note) {
+    const row = document.createElement("div");
+    row.className = "legend";
+    row.setAttribute("aria-label", note ? `${label}, ${note}` : label);
+    if (note) {
+      const stamp = document.createElement("span");
+      stamp.className = "legend-note";
+      stamp.textContent = note;
+      row.appendChild(stamp);
+    }
+    const from = document.createElement("span");
+    from.textContent = start;
+    const bar = document.createElement("span");
+    bar.className = `legend-bar ${barClass}`;
+    const to = document.createElement("span");
+    to.textContent = end;
+    row.append(from, bar, to);
+    return row;
+  }
+
+  function paintLegends() {
+    const when = formatStamp(state.fieldStamp);
+    const items = [];
+    if (state.layers.rain) items.push(legendItem("Radar colour scale, light to extreme", "Light", "Extreme", "legend-rain"));
+    if (state.layers.wind) items.push(legendItem("Wind speed", "0", "51 m/s", "legend-wind", when));
+    if (state.layers.pressure) items.push(legendItem("Pressure", "940", "1040 hPa", "legend-pressure", when));
+    els.legends.replaceChildren(...items);
+  }
+
+  async function syncFields() {
+    const token = ++state.fieldToken;
+    const wantWind = state.layers.wind;
+    const wantPressure = state.layers.pressure;
+    if (!wantWind && !wantPressure) {
+      wind.hide();
+      pressure.hide();
+      paintLegends();
+      return;
+    }
+    const stamp = await currentFieldStamp();
+    if (token !== state.fieldToken) return;
+    const opacity = fieldOpacity();
+    if (state.layers.wind) wind.show(stamp, opacity);
+    else wind.hide();
+    if (state.layers.pressure) pressure.show(stamp, opacity);
+    else pressure.hide();
+    paintLegends();
+  }
+
+  function toggleLayer(name) {
+    const next = !state.layers[name];
+    if (next && name === "wind") state.layers.pressure = false;
+    if (next && name === "pressure") state.layers.wind = false;
+    state.layers[name] = next;
+    if (name === "rain" && !next) stopPlayback();
+    paintLayerButtons();
+    if (name === "rain") {
+      if (next && state.frames[state.index]) radar.show(frameUrl(state.frames[state.index]));
+      else radar.hide();
+      radar.setOpacity(Number(els.opacity.value) / 100);
+      paintLegends();
+      return;
+    }
+    syncFields();
   }
 
   function fitUk() {
@@ -511,7 +717,7 @@
     const url = new URL(FORECAST_URL);
     url.searchParams.set("latitude", place.latitude.toFixed(4));
     url.searchParams.set("longitude", place.longitude.toFixed(4));
-    url.searchParams.set("current", "temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m");
+    url.searchParams.set("current", "temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl");
     url.searchParams.set("hourly", "precipitation_probability,precipitation,temperature_2m");
     url.searchParams.set("forecast_hours", "8");
     url.searchParams.set("timezone", "Europe/London");
@@ -573,6 +779,12 @@
     windText.textContent = speed == null ? "Wind unavailable" : `${from} ${speed} mph${gust ? `, gusts ${gust}` : ""}`;
     wind.appendChild(windText);
     condition.append(title, feels, rain, wind);
+    if (typeof current.pressure_msl === "number") {
+      const pressureLine = document.createElement("div");
+      pressureLine.className = "muted";
+      pressureLine.textContent = `${Math.round(current.pressure_msl)} hPa`;
+      condition.appendChild(pressureLine);
+    }
     now.append(temp, condition);
 
     const label = document.createElement("p");
@@ -877,7 +1089,14 @@
     els.opacityValue.textContent = `${value}%`;
     els.opacity.setAttribute("aria-valuenow", String(value));
     radar.setOpacity(value / 100);
+    const softer = fieldOpacity();
+    wind.setOpacity(softer);
+    pressure.setOpacity(softer);
   });
+
+  els.layerRain.addEventListener("click", () => toggleLayer("rain"));
+  els.layerWind.addEventListener("click", () => toggleLayer("wind"));
+  els.layerPressure.addEventListener("click", () => toggleLayer("pressure"));
 
   map.on("click", (event) => {
     selectPlace({
@@ -910,16 +1129,20 @@
 
   setInterval(paintClock, 30_000);
   state.pollTimer = setInterval(() => {
-    if (document.visibilityState === "visible") loadRadar({ quiet: true });
+    if (document.visibilityState !== "visible") return;
+    loadRadar({ quiet: true });
+    if (state.layers.wind || state.layers.pressure) syncFields();
   }, POLL_MS);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && Date.now() - state.fetchedAt > 60_000) {
-      loadRadar({ quiet: true });
-    }
+    if (document.visibilityState !== "visible") return;
+    if (Date.now() - state.fetchedAt > 60_000) loadRadar({ quiet: true });
+    if (state.layers.wind || state.layers.pressure) syncFields();
   });
 
   fitUk();
   syncLabels();
+  paintLayerButtons();
+  paintLegends();
   document.documentElement.dataset.radar = "loading";
   loadRadar();
 })();

@@ -66,14 +66,22 @@
       <button id="refresh" class="panel-btn" type="button">Refresh</button>
     </div>
     <div class="dock-meta">
-      <div class="legend" aria-label="Radar colour scale, light to extreme">
-        <span>Light</span>
-        <span class="legend-bar"></span>
-        <span>Extreme</span>
+      <div class="layers" role="group" aria-label="Map overlays">
+        <button id="layer-rain" class="layer is-on" type="button" aria-pressed="true">Rain</button>
+        <button id="layer-wind" class="layer" type="button" aria-pressed="false">Wind</button>
+        <button id="layer-pressure" class="layer" type="button" aria-pressed="false">Pressure</button>
+      </div>
+      <div id="legends" class="legends">
+        <div class="legend" aria-label="Radar colour scale, light to extreme">
+          <span>Light</span>
+          <span class="legend-bar legend-rain"></span>
+          <span>Extreme</span>
+        </div>
       </div>
       <p id="frame-span"></p>
       <p class="credits">
         Radar composite © <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer</a>
+        · Wind and pressure © <a href="https://www.weatherapi.com/" target="_blank" rel="noopener noreferrer">WeatherAPI.com</a>
         · Weather © <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
         · Map © <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a>, HERE, Garmin,
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>

@@ -367,9 +367,41 @@ h1 {
 }
 
 .dock-meta {
+  flex-wrap: wrap;
   margin-top: 8px;
   color: var(--muted);
   font-size: 12px;
+}
+
+.layers {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.layer {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.layer.is-on {
+  background: var(--cyan);
+  border-color: transparent;
+  color: #062028;
+  font-weight: 600;
+}
+
+.legends {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .play {
@@ -454,11 +486,28 @@ h1 {
   flex: 0 0 auto;
 }
 
+.legend-note {
+  font-family: var(--mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .legend-bar {
   width: 120px;
   height: 8px;
   border-radius: 999px;
+}
+
+.legend-rain {
   background: linear-gradient(90deg, #88ddee, #00a3e0 22%, #005588 40%, #ffee00 62%, #ff4400 82%, #ffaaff);
+}
+
+.legend-wind {
+  background: linear-gradient(90deg, #d6ecff 0%, #8ec8f5 16%, #3d93e0 32%, #7dcf4a 40%, #f2e14a 48%, #f0a020 60%, #e23b2f 76%, #c01860 88%, #7a1a78 100%);
+}
+
+.legend-pressure {
+  background: linear-gradient(90deg, #5c1a86 0%, #b43a9a 16%, #3a3ec8 34%, #4aa4ea 52%, #c9ecd0 68%, #f3e27a 82%, #f08a28 100%);
 }
 
 #frame-span {
@@ -506,7 +555,7 @@ h1 {
   box-shadow: 0 0 0 5px rgba(90, 215, 242, 0.28);
 }
 
-.radar-tiles { pointer-events: none; }
+.radar-tiles, .field-tiles { pointer-events: none; }
 
 @media (max-width: 860px) {
   .leaflet-control-zoom { display: none; }
